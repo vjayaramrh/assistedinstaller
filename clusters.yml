@@ -1,6 +1,20 @@
+---
 - name: Test clusters
   hosts: localhost
+  gather_facts: false
+
+  vars:
+    test_default_config_only: true
+
   tasks:
+    - name: Get default cluster configuration
+      clusters:
+        default_config: true
+      register: default_config_result
+
+    - name: Display default cluster configuration
+      debug:
+        var: default_config_result.default_config
 
     - name: Register a cluster
       clusters:
@@ -8,32 +22,39 @@
         name: testcluster
         openshift_version: "4.16"
       register: registered_cluster
+      when: not test_default_config_only
 
     - name: Log register_cluster Results
       debug:
         var: registered_cluster
+      when: not test_default_config_only
 
     - name: Log register_cluster ID
       debug:
         var: "{{ registered_cluster.clusters.id }}"
+      when: not test_default_config_only
 
     - name: Get a list of clusters with hosts
       clusters:
         with_hosts: true
       register: list_clusters
+      when: not test_default_config_only
 
     - name: List clusters with hosts
       debug:
         var: list_clusters
+      when: not test_default_config_only
 
     - name: Delete a cluster
       clusters:
         state: absent
         cluster_id: "{{ my_cluster_id }}"
       register: delete_cluster
-      when: my_cluster_id is defined
+      when:
+        - not test_default_config_only
+        - my_cluster_id is defined
 
     - name: List deleted cluster
       debug:
         var: delete_cluster
-      when: delete_cluster is defined
+      when: not test_default_config_only

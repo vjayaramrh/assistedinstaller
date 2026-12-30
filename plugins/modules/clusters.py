@@ -40,6 +40,11 @@ options:
         description: OpenShift version used to register a cluster (required for present). Note that this is required for cluster create operations.
         required: false
         type: str
+    default_config:
+        description: Retrieve the default cluster configuration.
+        required: false
+        default: false
+        type: bool
 
 author:
     - Vishwanath Jayaraman (@vjayaramrh)
@@ -56,6 +61,10 @@ EXAMPLES = r"""
   clusters:
     state: absent
     cluster_id: "deadbeef-dead-beef-dead-beefdeadbeef"
+
+- name: Get default cluster configuration
+  clusters:
+    default_config: true
 """
 
 RETURN = r"""
@@ -64,6 +73,10 @@ clusters:
     type: list
     returned: always
     sample: []
+default_config:
+    description: Default cluster configuration
+    type: dict
+    returned: when default_config is true
 """
 
 import os
@@ -104,8 +117,8 @@ def run_module():
         with_hosts=dict(type="bool", required=False, default=False),
         name=dict(type="str", required=False),
         openshift_version=dict(type="str", required=False),
+        default_config=dict(type="bool", required=False, default=False),
     )
-    token = apitoken.GetToken()
     module = AnsibleModule(
         argument_spec=module_args,
         required_if=[
@@ -120,6 +133,8 @@ def run_module():
         module.fail_json(
             msg=missing_required_lib("requests"), exception=REQUESTS_IMPORT_ERROR
         )
+
+    token = apitoken.GetToken()
 
     # Set headers
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {token}"}
@@ -154,6 +169,24 @@ def run_module():
 
         result = dict(clusters=response.json())
 
+    # Get default cluster configuration
+    elif module.params.get("default_config"):
+        response = requests.get(
+            f"{API_URL}/clusters/default-config", headers=headers
+        )
+
+        if not response.ok:
+            result = dict(changed=False, response=response.text)
+            module.fail_json(
+                msg="Error retrieving default cluster configuration",
+                **result,
+            )
+
+        result = dict(
+            changed=False,
+            default_config=response.json()
+        )
+
     # List clusters
     else:
         list_params = {}
@@ -180,6 +213,7 @@ def remove_module_fields(module):
     data.pop("state")
     data.pop("with_hosts")
     data.pop("cluster_id")
+    data.pop("default_config")
 
     return data
 
